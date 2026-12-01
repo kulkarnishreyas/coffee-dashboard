@@ -35,7 +35,15 @@ The function starts with AWS's "Hello from Lambda!" code; the first pipeline run
 
 **b) Deploy role** — IAM → Roles → Create role → **Custom trust policy**
 - Paste [`aws/trust-policy.json`](aws/trust-policy.json) after replacing
-  `<AWS_ACCOUNT_ID>`, `<GITHUB_USER>`, `<REPO_NAME>`
+  `<AWS_ACCOUNT_ID>`, `<GITHUB_USER>`, `<GITHUB_USER_ID>`, `<REPO_NAME>`, `<REPO_ID>`
+
+  > **The `sub` value must match what GitHub actually sends, exactly.** GitHub's OIDC
+  > `sub` claim can include immutable numeric IDs:
+  > `repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main` (older repos/docs show
+  > `repo:OWNER/REPO:ref:refs/heads/main`). Get the IDs from
+  > `https://api.github.com/repos/OWNER/REPO` (`owner.id` and `id`). If the deploy fails
+  > with *Not authorized to perform sts:AssumeRoleWithWebIdentity*, compare the `sub`
+  > in your trust policy with the token's real `sub`.
 - Skip "Add permissions" → name the role → Create
 - Open the role → Add permissions → **Create inline policy** → JSON → paste
   [`aws/deploy-policy.json`](aws/deploy-policy.json) after replacing

@@ -53,23 +53,6 @@ jobs:
           echo "Zip contents:"
           unzip -l function.zip | head -n 20
 
-      # TEMPORARY: prints the OIDC claims AWS checks (never the token itself),
-      # and validates the shape of the AWS_ROLE_ARN secret without printing it.
-      - name: Debug OIDC claims (temporary)
-        uses: actions/github-script@v7
-        env:
-          ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
-        with:
-          script: |
-            const token = await core.getIDToken('sts.amazonaws.com');
-            const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-            for (const k of ['iss', 'aud', 'sub', 'repository', 'ref', 'event_name']) {
-              core.info(`${k.padEnd(11)} = ${claims[k]}`);
-            }
-            const arn = process.env.ROLE_ARN ?? '';
-            const ok = /^arn:aws:iam::\d{12}:role\/github-actions-deploy-dashboard$/.test(arn);
-            core.info(`AWS_ROLE_ARN secret: length ${arn.length}, format ${ok ? 'OK' : 'WRONG (typo, spaces, or different role name)'}`);
-
       - name: Configure AWS credentials (OIDC, no keys)
         uses: aws-actions/configure-aws-credentials@v5
         with:
