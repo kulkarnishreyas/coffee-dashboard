@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
-import BarChart from './BarChart.jsx';
-import { SAMPLE } from './sampleData.js';
-import './App.css';
+import { useEffect, useState } from "react";
+import BarChart from "./BarChart.jsx";
+import { SAMPLE } from "./sampleData.js";
+import "./App.css";
 
 // Injected at build time by the pipeline (see deploy.yml). Locally it's undefined.
-const COMMIT = import.meta.env.VITE_COMMIT_SHA?.slice(0, 7) ?? 'local';
+const COMMIT = import.meta.env.VITE_COMMIT_SHA?.slice(0, 7) ?? "local";
 
-const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const money = (n) =>
+  n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 async function fetchStats() {
   try {
-    const res = await fetch('/api/stats');
+    const res = await fetch("/api/stats");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch {
@@ -40,9 +41,9 @@ export default function App() {
     <div className="page">
       <header className="top">
         <div>
-          <h1>☕ Bean There Coffee — Sales Dashboard</h1>
+          <h1>☕ Nope! There Coffee — Sales Dashboard</h1>
           <p className="muted">
-            Data source: <strong>{stats.source}</strong> · updated{' '}
+            Data source: <strong>{stats.source}</strong> · updated{" "}
             {new Date(stats.generatedAt).toLocaleTimeString()}
           </p>
         </div>
@@ -57,7 +58,13 @@ export default function App() {
       </section>
 
       <section className="card">
-        <BarChart title="Orders per day" data={daily} labelKey="day" valueKey="orders" unit="orders" />
+        <BarChart
+          title="Orders per day"
+          data={daily}
+          labelKey="day"
+          valueKey="orders"
+          unit="orders"
+        />
       </section>
 
       <section className="card">
