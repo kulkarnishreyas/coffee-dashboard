@@ -1,0 +1,78 @@
+name: Deploy to AWS Lambda
+
+on:
+  push:
+    branches: [main]        # a merged PR = a push to main
+  workflow_dispatch:        # manual "Run workflow" button (re-deploy)
+
+permissions:
+  id-token: write           # REQUIRED: lets the job request a GitHub OIDC token
+  contents: read
+
+concurrency:
+  group: deploy-production  # never run two deploys at the same time...
+  cancel-in-progress: false # ...queue them instead of cancelling a half-done deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_COMMIT_SHA: ${{ github.sha }}   # shown in the dashboard footer
+
+      - name: Smoke-test handler
+        run: node lambda/test-local.mjs
+
+      - name: Package Lambda zip
+        run: |
+          rm -rf package function.zip
+          mkdir package
+          cp lambda/index.mjs package/
+          cp -r dist package/dist
+          cd package
+          zip -qr ../function.zip .
+          cd ..
+          echo "Zip contents:"
+          unzip -l function.zip | head -n 20
+
+      - name: Configure AWS credentials (OIDC, no keys)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload new code to Lambda
+        run: |
+          aws lambda update-function-code \
+            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
+            --zip-file fileb://function.zip \
+            --query '{Version: Version, LastModified: LastModified, CodeSize: CodeSize}' \
+            --output table
+          # wait until AWS has finished rolling out the new code
+          aws lambda wait function-updated --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+
+      - name: Verify the live site
+        run: |
+          URL="${{ vars.FUNCTION_URL }}"
+          URL="${URL%/}"                        # strip trailing slash
+          curl --fail --silent --show-error --retry 3 --retry-delay 3 "$URL/" | grep -q '<div id="root">'
+          curl --fail --silent --show-error "$URL/api/stats" | head -c 300; echo
+          echo "### 🚀 Deployed ${GITHUB_SHA::7} to $URL" >> "$GITHUB_STEP_SUMMARY"
